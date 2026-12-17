@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func TestWebhookResource_Metadata(t *testing.T) {
@@ -50,5 +51,28 @@ func TestWebhookResource_Schema(t *testing.T) {
 
 	if !resp.Schema.Attributes["secret"].IsSensitive() {
 		t.Error("expected secret attribute to be marked as sensitive")
+	}
+}
+
+func TestBuildWebhookRule(t *testing.T) {
+	if got := buildWebhookRule(types.StringNull(), types.StringNull()); got != nil {
+		t.Fatalf("expected nil rule when filter and projection are null, got %+v", got)
+	}
+	if got := buildWebhookRule(types.StringValue(""), types.StringUnknown()); got != nil {
+		t.Fatalf("expected nil rule when filter is empty and projection is unknown, got %+v", got)
+	}
+
+	got := buildWebhookRule(types.StringValue("_type == 'post'"), types.StringValue("{_id}"))
+	if got == nil {
+		t.Fatal("expected non-nil rule")
+	}
+	if len(got.On) != 3 || got.On[0] != "create" || got.On[1] != "update" || got.On[2] != "delete" {
+		t.Fatalf("unexpected rule.on: %+v", got.On)
+	}
+	if got.Filter == nil || *got.Filter != "_type == 'post'" {
+		t.Fatalf("unexpected rule.filter: %+v", got.Filter)
+	}
+	if got.Projection == nil || *got.Projection != "{_id}" {
+		t.Fatalf("unexpected rule.projection: %+v", got.Projection)
 	}
 }

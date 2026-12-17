@@ -161,8 +161,14 @@ func TestClient_WebhookCRUD(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v2024-01-01/hooks/projects/p1":
+			var raw map[string]interface{}
+			_ = json.NewDecoder(r.Body).Decode(&raw)
+			if _, hasTopFilter := raw["filter"]; hasTopFilter {
+				t.Fatalf("expected filter inside rule object, not top-level")
+			}
+			rawBytes, _ := json.Marshal(raw)
 			var req CreateWebhookRequest
-			_ = json.NewDecoder(r.Body).Decode(&req)
+			_ = json.Unmarshal(rawBytes, &req)
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(Webhook{
 				ID:         "hook-123",
@@ -171,16 +177,23 @@ func TestClient_WebhookCRUD(t *testing.T) {
 				Dataset:    req.Dataset,
 				APIVersion: req.APIVersion,
 				Secret:     req.Secret,
+				Rule:       req.Rule,
 			})
 
 		case r.Method == http.MethodPatch && r.URL.Path == "/v2024-01-01/hooks/projects/p1/hook-123":
 			var req UpdateWebhookRequest
 			_ = json.NewDecoder(r.Body).Decode(&req)
+			var headers map[string]string
+			if req.Headers != nil {
+				headers = *req.Headers
+			}
 			_ = json.NewEncoder(w).Encode(Webhook{
-				ID:     "hook-123",
-				Name:   *req.Name,
-				URL:    *req.URL,
-				Secret: "super-secret",
+				ID:      "hook-123",
+				Name:    *req.Name,
+				URL:     *req.URL,
+				Secret:  "super-secret",
+				Rule:    req.Rule,
+				Headers: headers,
 			})
 
 		case r.Method == http.MethodDelete && r.URL.Path == "/v2024-01-01/hooks/projects/p1/hook-123":
@@ -196,32 +209,41 @@ func TestClient_WebhookCRUD(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. Create
+	filter := "_type == 'post'"
+	projection := "{_id}"
 	hook, err := c.CreateWebhook(ctx, "p1", CreateWebhookRequest{
 		Name:       "test-hook",
 		URL:        "https://example.com/hook",
 		Dataset:    "production",
 		APIVersion: "v2024-01-01",
 		Secret:     "super-secret",
+		Rule: &WebhookRule{
+			On:         []string{"create", "update", "delete"},
+			Filter:     &filter,
+			Projection: &projection,
+		},
 	})
 	if err != nil {
 		t.Fatalf("CreateWebhook failed: %v", err)
 	}
-	if hook.ID != "hook-123" || hook.Secret != "super-secret" {
+	if hook.ID != "hook-123" || hook.Secret != "super-secret" || hook.Rule == nil || hook.Rule.Filter == nil || *hook.Rule.Filter != filter {
 		t.Fatalf("unexpected webhook response: %+v", hook)
 	}
 
 	// 2. Patch Update
 	newName := "updated-hook"
 	newURL := "https://example.com/new-hook"
+	newHeaders := map[string]string{"x-webhook-secret": "rotated-secret"}
 	patched, err := c.UpdateWebhook(ctx, "p1", "hook-123", UpdateWebhookRequest{
-		Name: &newName,
-		URL:  &newURL,
+		Name:    &newName,
+		URL:     &newURL,
+		Headers: &newHeaders,
 	})
 	if err != nil {
 		t.Fatalf("UpdateWebhook failed: %v", err)
 	}
-	if patched.Name != "updated-hook" {
-		t.Fatalf("expected updated name, got %s", patched.Name)
+	if patched.Name != "updated-hook" || patched.Headers["x-webhook-secret"] != "rotated-secret" {
+		t.Fatalf("unexpected updated webhook: %+v", patched)
 	}
 
 	// 3. Delete
