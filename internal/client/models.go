@@ -56,6 +56,13 @@ type CreateCorsOriginRequest struct {
 	AllowCredentials bool   `json:"allowCredentials"`
 }
 
+// WebhookRule defines the trigger events, GROQ filter, and projection for a document webhook.
+type WebhookRule struct {
+	On         []string `json:"on,omitempty"`
+	Filter     *string  `json:"filter,omitempty"`
+	Projection *string  `json:"projection,omitempty"`
+}
+
 // Webhook represents a Sanity document webhook.
 type Webhook struct {
 	ID                 string            `json:"id"`
@@ -66,8 +73,7 @@ type Webhook struct {
 	URL                string            `json:"url"`
 	HTTPMethod         string            `json:"httpMethod"`
 	Secret             string            `json:"secret,omitempty"`
-	Filter             *string           `json:"filter,omitempty"`
-	Projection         *string           `json:"projection,omitempty"`
+	Rule               *WebhookRule      `json:"rule,omitempty"`
 	Headers            map[string]string `json:"headers,omitempty"`
 	IncludeDrafts      bool              `json:"includeDrafts"`
 	IncludeAllVersions bool              `json:"includeAllVersions"`
@@ -84,8 +90,7 @@ type CreateWebhookRequest struct {
 	HTTPMethod         string            `json:"httpMethod"`
 	APIVersion         string            `json:"apiVersion"`
 	Secret             string            `json:"secret,omitempty"`
-	Filter             *string           `json:"filter,omitempty"`
-	Projection         *string           `json:"projection,omitempty"`
+	Rule               *WebhookRule      `json:"rule,omitempty"`
 	Headers            map[string]string `json:"headers,omitempty"`
 	IncludeDrafts      bool              `json:"includeDrafts"`
 	IncludeAllVersions bool              `json:"includeAllVersions"`
@@ -94,18 +99,17 @@ type CreateWebhookRequest struct {
 
 // UpdateWebhookRequest is the payload for updating a webhook via PATCH.
 type UpdateWebhookRequest struct {
-	Name               *string           `json:"name,omitempty"`
-	URL                *string           `json:"url,omitempty"`
-	Dataset            *string           `json:"dataset,omitempty"`
-	HTTPMethod         *string           `json:"httpMethod,omitempty"`
-	APIVersion         *string           `json:"apiVersion,omitempty"`
-	Secret             *string           `json:"secret,omitempty"`
-	Filter             *string           `json:"filter,omitempty"`
-	Projection         *string           `json:"projection,omitempty"`
-	Headers            map[string]string `json:"headers,omitempty"`
-	IncludeDrafts      *bool             `json:"includeDrafts,omitempty"`
-	IncludeAllVersions *bool             `json:"includeAllVersions,omitempty"`
-	IsDisabledByUser   *bool             `json:"isDisabledByUser,omitempty"`
+	Name               *string            `json:"name,omitempty"`
+	URL                *string            `json:"url,omitempty"`
+	Dataset            *string            `json:"dataset,omitempty"`
+	HTTPMethod         *string            `json:"httpMethod,omitempty"`
+	APIVersion         *string            `json:"apiVersion,omitempty"`
+	Secret             *string            `json:"secret,omitempty"`
+	Rule               *WebhookRule       `json:"rule,omitempty"`
+	Headers            *map[string]string `json:"headers,omitempty"`
+	IncludeDrafts      *bool              `json:"includeDrafts,omitempty"`
+	IncludeAllVersions *bool              `json:"includeAllVersions,omitempty"`
+	IsDisabledByUser   *bool              `json:"isDisabledByUser,omitempty"`
 }
 
 // ProjectInvitation represents a project member invitation.

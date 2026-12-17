@@ -191,14 +191,7 @@ func (r *WebhookResource) Create(ctx context.Context, req resource.CreateRequest
 	if !plan.Secret.IsNull() {
 		createReq.Secret = plan.Secret.ValueString()
 	}
-	if !plan.Filter.IsNull() {
-		filterStr := plan.Filter.ValueString()
-		createReq.Filter = &filterStr
-	}
-	if !plan.Projection.IsNull() {
-		projStr := plan.Projection.ValueString()
-		createReq.Projection = &projStr
-	}
+	createReq.Rule = buildWebhookRule(plan.Filter, plan.Projection)
 	if !plan.Headers.IsNull() {
 		headersMap := make(map[string]string)
 		diags := plan.Headers.ElementsAs(ctx, &headersMap, false)
@@ -286,11 +279,15 @@ func (r *WebhookResource) Read(ctx context.Context, req resource.ReadRequest, re
 	if webhook.Secret != "" {
 		state.Secret = types.StringValue(webhook.Secret)
 	}
-	if webhook.Filter != nil {
-		state.Filter = types.StringValue(*webhook.Filter)
+	if webhook.Rule != nil && webhook.Rule.Filter != nil && *webhook.Rule.Filter != "" {
+		state.Filter = types.StringValue(*webhook.Rule.Filter)
+	} else {
+		state.Filter = types.StringNull()
 	}
-	if webhook.Projection != nil {
-		state.Projection = types.StringValue(*webhook.Projection)
+	if webhook.Rule != nil && webhook.Rule.Projection != nil && *webhook.Rule.Projection != "" {
+		state.Projection = types.StringValue(*webhook.Rule.Projection)
+	} else {
+		state.Projection = types.StringNull()
 	}
 	state.IncludeDrafts = types.BoolValue(webhook.IncludeDrafts)
 	state.IncludeAllVersions = types.BoolValue(webhook.IncludeAllVersions)
@@ -305,6 +302,13 @@ func (r *WebhookResource) Read(ctx context.Context, req resource.ReadRequest, re
 func (r *WebhookResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan WebhookResourceModel
 	diags := req.Plan.Get(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state WebhookResourceModel
+	diags = req.State.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -337,13 +341,26 @@ func (r *WebhookResource) Update(ctx context.Context, req resource.UpdateRequest
 		sec := plan.Secret.ValueString()
 		updateReq.Secret = &sec
 	}
-	if !plan.Filter.IsNull() {
-		f := plan.Filter.ValueString()
-		updateReq.Filter = &f
+	updateReq.Rule = buildWebhookRule(plan.Filter, plan.Projection)
+	if updateReq.Rule == nil && (!state.Filter.IsNull() || !state.Projection.IsNull()) {
+		empty := ""
+		updateReq.Rule = &client.WebhookRule{
+			On:         []string{"create", "update", "delete"},
+			Filter:     &empty,
+			Projection: &empty,
+		}
 	}
-	if !plan.Projection.IsNull() {
-		p := plan.Projection.ValueString()
-		updateReq.Projection = &p
+	if !plan.Headers.IsNull() && !plan.Headers.IsUnknown() {
+		headersMap := make(map[string]string)
+		diags := plan.Headers.ElementsAs(ctx, &headersMap, false)
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		updateReq.Headers = &headersMap
+	} else if !state.Headers.IsNull() && plan.Headers.IsNull() {
+		emptyHeaders := map[string]string{}
+		updateReq.Headers = &emptyHeaders
 	}
 
 	tflog.Info(ctx, "Updating Sanity webhook", map[string]interface{}{
@@ -413,4 +430,25 @@ func (r *WebhookResource) ImportState(ctx context.Context, req resource.ImportSt
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("project_id"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[1])...)
+}
+
+func buildWebhookRule(filter, projection types.String) *client.WebhookRule {
+	hasFilter := !filter.IsNull() && !filter.IsUnknown() && filter.ValueString() != ""
+	hasProjection := !projection.IsNull() && !projection.IsUnknown() && projection.ValueString() != ""
+	if !hasFilter && !hasProjection {
+		return nil
+	}
+
+	rule := &client.WebhookRule{
+		On: []string{"create", "update", "delete"},
+	}
+	if hasFilter {
+		f := filter.ValueString()
+		rule.Filter = &f
+	}
+	if hasProjection {
+		p := projection.ValueString()
+		rule.Projection = &p
+	}
+	return rule
 }
