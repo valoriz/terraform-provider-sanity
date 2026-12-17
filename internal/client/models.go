@@ -99,17 +99,17 @@ type CreateWebhookRequest struct {
 
 // UpdateWebhookRequest is the payload for updating a webhook via PATCH.
 type UpdateWebhookRequest struct {
-	Name               *string           `json:"name,omitempty"`
-	URL                *string           `json:"url,omitempty"`
-	Dataset            *string           `json:"dataset,omitempty"`
-	HTTPMethod         *string           `json:"httpMethod,omitempty"`
-	APIVersion         *string           `json:"apiVersion,omitempty"`
-	Secret             *string           `json:"secret,omitempty"`
+	Name               *string            `json:"name,omitempty"`
+	URL                *string            `json:"url,omitempty"`
+	Dataset            *string            `json:"dataset,omitempty"`
+	HTTPMethod         *string            `json:"httpMethod,omitempty"`
+	APIVersion         *string            `json:"apiVersion,omitempty"`
+	Secret             *string            `json:"secret,omitempty"`
 	Rule               *WebhookRule       `json:"rule,omitempty"`
 	Headers            *map[string]string `json:"headers,omitempty"`
-	IncludeDrafts      *bool             `json:"includeDrafts,omitempty"`
-	IncludeAllVersions *bool             `json:"includeAllVersions,omitempty"`
-	IsDisabledByUser   *bool             `json:"isDisabledByUser,omitempty"`
+	IncludeDrafts      *bool              `json:"includeDrafts,omitempty"`
+	IncludeAllVersions *bool              `json:"includeAllVersions,omitempty"`
+	IsDisabledByUser   *bool              `json:"isDisabledByUser,omitempty"`
 }
 
 // ProjectInvitation represents a project member invitation.
